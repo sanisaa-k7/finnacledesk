@@ -23,7 +23,7 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 |---|---|---|---|
 | 1 | The retries | A wait that doubles each time (exponential backoff) | Gives a busy service room to recover |
 | 2 | The handbook search | Vectors compared by similarity; the best k kept (top-k) | Finds meaning, not matching words |
-| 2 | The rule-ID check | A set of the IDs the search returned | Membership is checked in one step, however many rules there are |
+| 2 | The rule-ID check | A set of the IDs the earch returned | Membership is checked in one step, however many rules there are |
 | 3b | The agent | A graph: a model step, a tool step, and an edge that checks the limits | The path is fixed and testable; it can't loop forever |
 | 3b | The guard | A pattern match on staff IDs, before any AI call | No wording can reach the model with someone else's ID |
 | 4 | The rule card | A decision table, read from a file | A limit changes without a code change |
@@ -35,11 +35,11 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
+1.My project has a chat page. An employee types a question there. The chat page sends the question to a server. The server sends it to a function called handle(). This function decides what to do. When it needs the AI it calls another function, call_gemini(). This is the only function that talks to Gemini. I made many small parts because each part does one job. If something breaks, I know which file to check. I can also test one part without touching the others.
+2. 
+3. 
+4. API failures like timeouts, server errors, or rate limits are usually temporary, so I use retries with exponential backoff. If all fail, I catch the RetryError and raise my own GeminiAPIError. The handler then shows the user a polite apology, not a stack trace. So the failure is bounded and graceful.
+5. Only made-up sample data goes to the AI. I do not send real employee data. Once data goes to an outside service I cannot take it back.My secret keys are in a file called .env. Git ignores this file so the keys are not uploaded. My code never prints the keys. I also checked and no keys were in my saved files.
+6. 
+7. Every reply returns its token counts and the time taken (in seconds, including retries). I also trace each call in LangSmith, where I can see the tokens, the time, and the cost.Output tokens cost more than input tokens, so a long answer costs more than a long question. If the agent needs two or three AI calls for one question, the cost and time add up, so I keep an eye on them.
 8.
