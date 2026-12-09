@@ -67,7 +67,49 @@ def search(question: str) -> List[dict]:
     with rule_id, title, text and source (from the passage's metadata), and score: how close it is,
     from 0 to 1, which is 1 minus the cosine distance Chroma returns.
     """
-    raise NotImplementedError("Module 2: fill in search()")
+    # Step 1: Get the question vector (embedding)
+    query_vector = embed_question(question)
+    
+    # Step 2: Get the Chroma collection (pre-built index)
+    collection = open_collection()
+    
+    # Step 3: Query the collection for the TOP_K most similar passages
+    results = collection.query(
+        query_embeddings=[query_vector],
+        n_results=TOP_K
+    )
+    
+    # Step 4: Build passage dicts from results
+    passages = []
+    
+    # Check if we got any results (index might be empty)
+    if results['ids'] and results['ids'][0]:
+        # Loop through each result
+        for i in range(len(results['ids'][0])):
+            # Extract the rule ID
+            rule_id = results['ids'][0][i]
+            
+            # Extract the cosine distance
+            distance = results['distances'][0][i]
+            
+            # Extract the metadata (contains title, text, source)
+            metadata = results['metadatas'][0][i]
+            
+            # Calculate score: 1 - distance, clamped to [0, 1]
+            # Cosine distance is typically 0-2, so we ensure score stays valid
+            score = max(0.0, min(1.0, 1 - distance))
+            
+            # Build the passage dict
+            passages.append({
+                "rule_id": rule_id,
+                "title": metadata["title"],
+                "text": metadata["text"],
+                "source": metadata["source"],
+                "score": score
+            })
+    
+    # Step 5: Return passages (already sorted best-first by Chroma)
+    return passages
 
 
 def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
@@ -76,4 +118,23 @@ def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
     A rule ID the search didn't find (for example a made-up FIN-099) is never in the list, so the desk
     never shows it as a source.
     """
-    raise NotImplementedError("Module 2: fill in found_rule_ids()")
+    # Step 1: Build a set of rule IDs that the search found (for fast lookup)
+    found_ids = {p["rule_id"] for p in passages}
+    
+    # Step 2: Find all rule IDs mentioned in the reply
+    mentioned = RULE_ID.findall(reply)
+    
+    # Step 3-4: Filter, normalize, and deduplicate while preserving order
+    result = []
+    seen = set()
+    
+    for rule_id in mentioned:
+        # Normalize to uppercase (Gemini might use lowercase or mixed case)
+        rule_id = rule_id.upper()
+        
+        # Keep only if: (1) search found it, and (2) we haven't added it yet
+        if rule_id in found_ids and rule_id not in seen:
+            result.append(rule_id)
+            seen.add(rule_id)
+    
+    return result
