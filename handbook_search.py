@@ -1,6 +1,6 @@
 """The handbook search (Module 2), shared by the desk and, from Module 3, the MCP server.
 
-Given: open_collection() and embed_question(). Yours to fill: search() and found_rule_ids().
+Given: open_collection(), embed_question(), search() and found_rule_ids() (your Module 2 work). Nothing to fill here in Module 3a.
 Nothing here is traced: handler.py traces the search as one step of the message's trace.
 """
 
@@ -67,48 +67,18 @@ def search(question: str) -> List[dict]:
     with rule_id, title, text and source (from the passage's metadata), and score: how close it is,
     from 0 to 1, which is 1 minus the cosine distance Chroma returns.
     """
-    # Step 1: Get the question vector (embedding)
-    query_vector = embed_question(question)
-    
-    # Step 2: Get the Chroma collection (pre-built index)
     collection = open_collection()
-    
-    # Step 3: Query the collection for the TOP_K most similar passages
-    results = collection.query(
-        query_embeddings=[query_vector],
-        n_results=TOP_K
-    )
-    
-    # Step 4: Build passage dicts from results
+    results = collection.query(query_embeddings=[embed_question(question)], n_results=TOP_K)
     passages = []
-    
-    # Check if we got any results (index might be empty)
-    if results['ids'] and results['ids'][0]:
-        # Loop through each result
-        for i in range(len(results['ids'][0])):
-            # Extract the rule ID
-            rule_id = results['ids'][0][i]
-            
-            # Extract the cosine distance
-            distance = results['distances'][0][i]
-            
-            # Extract the metadata (contains title, text, source)
-            metadata = results['metadatas'][0][i]
-            
-            # Calculate score: 1 - distance, clamped to [0, 1]
-            # Cosine distance is typically 0-2, so we ensure score stays valid
-            score = max(0.0, min(1.0, 1 - distance))
-            
-            # Build the passage dict
-            passages.append({
-                "rule_id": rule_id,
-                "title": metadata["title"],
-                "text": metadata["text"],
-                "source": metadata["source"],
-                "score": score
-            })
-    
-    # Step 5: Return passages (already sorted best-first by Chroma)
+    for metadata, distance in zip(results["metadatas"][0], results["distances"][0]):
+        passages.append({
+            "rule_id": metadata["rule_id"],
+            "title": metadata["title"],
+            "text": metadata["text"],
+            "source": metadata["source"],
+            "score": max(0.0, min(1.0, 1.0 - distance)),
+        })
+    passages.sort(key=lambda p: p["score"], reverse=True)
     return passages
 
 
@@ -118,23 +88,9 @@ def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
     A rule ID the search didn't find (for example a made-up FIN-099) is never in the list, so the desk
     never shows it as a source.
     """
-    # Step 1: Build a set of rule IDs that the search found (for fast lookup)
-    found_ids = {p["rule_id"] for p in passages}
-    
-    # Step 2: Find all rule IDs mentioned in the reply
-    mentioned = RULE_ID.findall(reply)
-    
-    # Step 3-4: Filter, normalize, and deduplicate while preserving order
-    result = []
-    seen = set()
-    
-    for rule_id in mentioned:
-        # Normalize to uppercase (Gemini might use lowercase or mixed case)
-        rule_id = rule_id.upper()
-        
-        # Keep only if: (1) search found it, and (2) we haven't added it yet
-        if rule_id in found_ids and rule_id not in seen:
-            result.append(rule_id)
-            seen.add(rule_id)
-    
-    return result
+    found = {p["rule_id"] for p in passages}
+    kept = []
+    for rule_id in RULE_ID.findall(reply):
+        if rule_id in found and rule_id not in kept:
+            kept.append(rule_id)
+    return kept
